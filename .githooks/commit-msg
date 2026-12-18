@@ -1,0 +1,7 @@
+#!/bin/sh
+# Drop AI/tool attribution trailers. Keep human co-authors.
+tmp="${1}.strip"
+grep -viE 'cursoragent@cursor\.com|^Made-with:[[:space:]]*(Cursor|Grok Build)|^Made with \[Grok Build\]' "$1" > "$tmp" || true
+# Keep a trailing newline; drop extra blank lines left at the end
+awk 'BEGIN{blank=0} {if ($0=="") {blank++; next} for (i=0;i<blank;i++) print ""; blank=0; print}' "$tmp" > "$1"
+rm -f "$tmp"
