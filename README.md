@@ -2,8 +2,6 @@
 
 Financial analytics for **clean energy affordability and access**: wholesale price level and volatility in Germany, plus household electricity prices and energy-poverty indicators — so gaps are visible and actionable.
 
-Independent portfolio project (own repo, own GCP project). Not coupled to any registry/MaStR or private Imbuto platform work.
-
 ---
 
 ## Business questions (v1)
