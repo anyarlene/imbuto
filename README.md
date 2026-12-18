@@ -78,7 +78,7 @@ Region: `europe-west3`. GCP project: **`imbuto-analytics`**. Allowlist: `DE` / m
 
 ---
 
-## Local quickstart (scaffold)
+## Local quickstart
 
 ```bash
 cp .env.example .env
@@ -86,9 +86,10 @@ make install
 make lint
 make test
 make ingest-help
+make dashboard
 ```
 
-GCP apply and full backfill come in later implementation steps — see [docs/operations.md](docs/operations.md).
+GCP setup, Cloud Run, and dbt runs: [docs/operations.md](docs/operations.md).
 
 ---
 
