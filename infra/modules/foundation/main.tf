@@ -18,6 +18,7 @@ resource "google_project_service" "services" {
     "iam.googleapis.com",
     "cloudresourcemanager.googleapis.com",
     "artifactregistry.googleapis.com",
+    "cloudbuild.googleapis.com",
     "billingbudgets.googleapis.com",
   ])
 
@@ -33,6 +34,27 @@ resource "google_service_account" "runtime" {
   project      = var.project_id
 
   depends_on = [google_project_service.services]
+}
+
+# Docker image registry for the Cloud Run Job
+resource "google_artifact_registry_repository" "ingest" {
+  location      = var.region
+  repository_id = "${var.prefix}-ingest"
+  description   = "Imbuto ingest Cloud Run Job images"
+  format        = "DOCKER"
+  project       = var.project_id
+  labels        = var.labels
+
+  depends_on = [google_project_service.services]
+}
+
+# Let the runtime SA pull images from this registry
+resource "google_artifact_registry_repository_iam_member" "runtime_reader" {
+  project    = var.project_id
+  location   = var.region
+  repository = google_artifact_registry_repository.ingest.name
+  role       = "roles/artifactregistry.reader"
+  member     = "serviceAccount:${google_service_account.runtime.email}"
 }
 
 # Private landing zone for raw API JSON files ("bronze").

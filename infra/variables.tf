@@ -54,6 +54,7 @@ variable "scheduler_cron_eurostat" {
 
 variable "ingest_image" {
   type        = string
-  description = "Container image for the Cloud Run Job (placeholder until CI builds our image)."
-  default     = "us-docker.pkg.dev/cloudrun/container/hello"
+  description = "Container image for the Cloud Run Job (Artifact Registry ingest image)."
+  # Placeholder until first push; override via tfvars or gcloud run jobs update
+  default     = "europe-west3-docker.pkg.dev/imbuto-analytics/imbuto-dev-ingest/ingest:latest"
 }

@@ -33,3 +33,8 @@ variable "scheduler_cron_eurostat" {
 variable "bronze_bucket_name" {
   type = string
 }
+
+variable "raw_dataset_id" {
+  type        = string
+  description = "BigQuery raw dataset id passed into the job as BQ_RAW_DATASET."
+}

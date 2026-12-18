@@ -2,7 +2,8 @@
 # Usage: make <target>   e.g. make test   or   make ingest-help
 
 .PHONY: help install lint test dbt-deps dbt-parse dbt-run-staging dbt-run dbt-test dbt-build \
-	ingest-help dashboard fmt ingest-ec-dry ingest-ec ingest-eu-dry ingest-eu sync-gcp
+	ingest-help dashboard fmt ingest-ec-dry ingest-ec ingest-eu-dry ingest-eu sync-gcp \
+	docker-build-push cloud-run-execute
 
 help:
 	@echo "Imbuto — common targets"
@@ -22,6 +23,8 @@ help:
 	@echo "  make ingest-eu-dry Dry-run Eurostat fetch plan"
 	@echo "  make ingest-eu     Fetch Eurostat DE datasets into data/"
 	@echo "  make sync-gcp      Upload bronze to GCS + load BQ raw"
+	@echo "  make docker-build-push  Build/push ingest image + update Cloud Run Job"
+	@echo "  make cloud-run-execute  Execute Cloud Run Job and wait"
 
 # Create .venv and install this package + dev tools (pytest, ruff, streamlit)
 install:
@@ -77,6 +80,15 @@ ingest-eu:
 # Upload local bronze → GCS and load BigQuery raw
 sync-gcp:
 	.venv/bin/python -m ingest sync-gcp --data-root data
+
+docker-build-push:
+	bash scripts/build_push_ingest.sh
+
+cloud-run-execute:
+	gcloud run jobs execute imbuto-dev-ingest \
+		--project=$${GCP_PROJECT_ID:-imbuto-analytics} \
+		--region=$${GCP_REGION:-europe-west3} \
+		--wait
 
 dashboard:
 	.venv/bin/pip install -q db-dtypes >/dev/null || true

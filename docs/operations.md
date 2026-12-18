@@ -26,6 +26,7 @@ Terraform **applied** for `dev` (2026-12-18). Key outputs:
 | BigQuery dbt | `imbuto_dev_dbt` |
 | Runtime SA | `imbuto-dev-runtime@imbuto-analytics.iam.gserviceaccount.com` |
 | Cloud Run Job | `imbuto-dev-ingest` |
+| Artifact Registry | `europe-west3-docker.pkg.dev/imbuto-analytics/imbuto-dev-ingest/ingest` |
 | Schedulers | `imbuto-dev-wholesale` (daily), `imbuto-dev-eurostat` (weekly) |
 | Budget | `imbuto-dev-monthly` (€20 alert threshold, Free Trial zirikana) |
 
@@ -36,6 +37,17 @@ cp environments/dev.tfvars.example environments/dev.tfvars   # if missing
 terraform plan -var-file=environments/dev.tfvars
 terraform apply -var-file=environments/dev.tfvars
 ```
+
+## Cloud Run pipeline
+
+Job image runs `python -m ingest run-pipeline --mode all` (fetch → `/tmp` bronze → GCS + BQ raw).
+
+```bash
+make docker-build-push   # build, push to Artifact Registry, update job image
+make cloud-run-execute   # manual smoke-run (waits for completion)
+```
+
+Schedulers invoke the same job on cron (wholesale daily, eurostat weekly). Logs: Cloud Run → Jobs → `imbuto-dev-ingest`.
 
 ## Local
 

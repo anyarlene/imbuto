@@ -17,6 +17,7 @@ from ingest.cloud_sync import sync_bronze_to_gcp
 from ingest.config import load_config
 from ingest.jobs.energy_charts import default_date_window, run_energy_charts_ingest
 from ingest.jobs.eurostat import run_eurostat_ingest
+from ingest.jobs.pipeline import run_pipeline
 
 
 def _parse_iso_date(value: str) -> date:
@@ -87,6 +88,24 @@ def main(argv: list[str] | None = None) -> int:
     p_sync.add_argument("--bucket", default=None, help="Override GCS_BRONZE_BUCKET")
     p_sync.add_argument("--raw-dataset", default=None, help="Override BQ_RAW_DATASET")
 
+    # Full cloud-style pipeline (Cloud Run Job entrypoint)
+    p_pipe = sub.add_parser(
+        "run-pipeline",
+        help="Ingest then sync to GCS/BigQuery (Cloud Run Job)",
+    )
+    p_pipe.add_argument(
+        "--mode",
+        choices=["wholesale", "eurostat", "all"],
+        default="all",
+        help="Which ingest steps to run before sync",
+    )
+    p_pipe.add_argument(
+        "--work-root",
+        type=Path,
+        default=None,
+        help="Temp data root (default: /tmp/imbuto-data or IMBUTO_WORK_ROOT)",
+    )
+
     args = parser.parse_args(argv)
 
     if args.command == "sync-gcp":
@@ -95,6 +114,14 @@ def main(argv: list[str] | None = None) -> int:
             dataset_id=args.raw_dataset,
             bucket_name=args.bucket,
             local_data_root=args.data_root,
+        )
+        return 0
+
+    if args.command == "run-pipeline":
+        run_pipeline(
+            mode=args.mode,
+            config_path=Path(args.config),
+            work_root=args.work_root,
         )
         return 0
 

@@ -1,7 +1,6 @@
 # Orchestration = "when" and "how" the ingest container runs.
 # Cloud Scheduler = alarm clock. Cloud Run Job = start container, work, stop.
 
-# The worker: a container job that will run our Python ingest (image set later by CI).
 resource "google_cloud_run_v2_job" "ingest" {
   name     = "${var.prefix}-ingest"
   location = var.region
@@ -10,20 +9,32 @@ resource "google_cloud_run_v2_job" "ingest" {
   template {
     template {
       service_account = var.runtime_service_account
+      timeout         = "1800s" # allow paced Energy-Charts chunks
+      max_retries     = 1
 
       containers {
         image = var.ingest_image
 
-        # Pass bucket name into the container as an environment variable
         env {
           name  = "GCS_BRONZE_BUCKET"
           value = var.bronze_bucket_name
         }
 
         env {
-          name  = "IMBUTO_ENV"
-          # last part of prefix, e.g. "dev" from "imbuto-dev"
-          value = split("-", var.prefix)[length(split("-", var.prefix)) - 1]
+          name  = "GCP_PROJECT_ID"
+          value = var.project_id
+        }
+
+        env {
+          name  = "BQ_RAW_DATASET"
+          value = var.raw_dataset_id
+        }
+
+        resources {
+          limits = {
+            cpu    = "1"
+            memory = "1Gi"
+          }
         }
       }
     }
@@ -31,22 +42,20 @@ resource "google_cloud_run_v2_job" "ingest" {
 
   labels = var.labels
 
+  # Image tag is updated by build/push (gcloud / CI); Terraform keeps other job config.
   lifecycle {
     ignore_changes = [
-      # CI will bump the image tag; Terraform should not fight that on every apply
       template[0].template[0].containers[0].image,
     ]
   }
 }
 
-# Separate robot account used only to *start* the job (least privilege).
 resource "google_service_account" "scheduler" {
   account_id   = "${var.prefix}-scheduler"
   display_name = "Imbuto scheduler invoker (${var.prefix})"
   project      = var.project_id
 }
 
-# Allow the scheduler SA to invoke (start) the Cloud Run Job.
 resource "google_cloud_run_v2_job_iam_member" "scheduler_invoker" {
   project  = var.project_id
   location = var.region
@@ -55,13 +64,13 @@ resource "google_cloud_run_v2_job_iam_member" "scheduler_invoker" {
   member   = "serviceAccount:${google_service_account.scheduler.email}"
 }
 
-# Daily wholesale ingest (Energy-Charts), Europe/Berlin time.
+# Daily wholesale-focused pipeline (still runs full pipeline mode=all for v1 simplicity)
 resource "google_cloud_scheduler_job" "wholesale" {
   name             = "${var.prefix}-wholesale"
-  description      = "Daily Energy-Charts wholesale ingest"
+  description      = "Daily ingest pipeline (Energy-Charts + sync)"
   schedule         = var.scheduler_cron_wholesale
   time_zone        = "Europe/Berlin"
-  attempt_deadline = "320s"
+  attempt_deadline = "1800s"
   region           = var.region
   project          = var.project_id
 
@@ -77,13 +86,12 @@ resource "google_cloud_scheduler_job" "wholesale" {
   depends_on = [google_cloud_run_v2_job_iam_member.scheduler_invoker]
 }
 
-# Weekly Eurostat refresh (source data is slower-moving).
 resource "google_cloud_scheduler_job" "eurostat" {
   name             = "${var.prefix}-eurostat"
-  description      = "Weekly Eurostat affordability ingest"
+  description      = "Weekly ingest pipeline (includes Eurostat + sync)"
   schedule         = var.scheduler_cron_eurostat
   time_zone        = "Europe/Berlin"
-  attempt_deadline = "320s"
+  attempt_deadline = "1800s"
   region           = var.region
   project          = var.project_id
 

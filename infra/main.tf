@@ -36,4 +36,5 @@ module "orchestration" {
   scheduler_cron_wholesale = var.scheduler_cron_wholesale
   scheduler_cron_eurostat  = var.scheduler_cron_eurostat
   bronze_bucket_name       = module.foundation.bronze_bucket_name
+  raw_dataset_id           = module.foundation.raw_dataset_id
 }
