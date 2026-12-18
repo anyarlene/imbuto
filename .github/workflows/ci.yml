@@ -49,4 +49,5 @@ jobs:
                 location: europe-west3
                 threads: 1
           EOF
+          dbt deps --profiles-dir .
           dbt parse --profiles-dir .
