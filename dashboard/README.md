@@ -1,9 +1,11 @@
 # Dashboard
 
-Streamlit app for the two v1 stories (DE wholesale; DE affordability over time).
+Streamlit app for the two v1 questions, reading dbt marts in BigQuery.
 
 ```bash
+# from repo root (needs ADC + marts built)
+make sync-gcp && make dbt-build
 make dashboard
 ```
 
-Requires marts in BigQuery (after ingest + dbt). Attribution for Energy-Charts/SMARD and Eurostat must appear in the published UI.
+Open the local URL Streamlit prints (usually http://localhost:8501).

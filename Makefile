@@ -79,4 +79,5 @@ sync-gcp:
 	.venv/bin/python -m ingest sync-gcp --data-root data
 
 dashboard:
+	.venv/bin/pip install -q db-dtypes >/dev/null || true
 	.venv/bin/streamlit run dashboard/app.py

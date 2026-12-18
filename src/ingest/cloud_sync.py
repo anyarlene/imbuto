@@ -138,19 +138,16 @@ def _replace_and_insert(
     *,
     path_key: str = "relative_path",
 ) -> int:
+    """
+    Reload a whole raw table from the current local bronze batch.
+
+    Uses a BigQuery *load* job with WRITE_TRUNCATE (not streaming insert),
+    so rapid re-syncs do not hit streaming-buffer DELETE/TRUNCATE limits.
+    """
     if not rows:
         return 0
-    paths = sorted({r[path_key] for r in rows})
-    delete_sql = f"""
-    DELETE FROM `{table_ref}`
-    WHERE {path_key} IN UNNEST(@paths)
-    """
-    job_config = bigquery.QueryJobConfig(
-        query_parameters=[bigquery.ArrayQueryParameter("paths", "STRING", paths)]
-    )
-    client.query(delete_sql, job_config=job_config).result()
+    _ = path_key  # reserved for future partial reloads
 
-    # insert_rows_json wants JSON columns as strings
     insert_rows = []
     for r in rows:
         out = dict(r)
@@ -158,17 +155,13 @@ def _replace_and_insert(
             out["payload"] = json.dumps(out["payload"])
         insert_rows.append(out)
 
-    # BQ streaming insert max ~10k; chunk if needed
-    chunk_size = 5000
-    total = 0
-    for i in range(0, len(insert_rows), chunk_size):
-        chunk = insert_rows[i : i + chunk_size]
-        errors = client.insert_rows_json(table_ref, chunk)
-        if errors:
-            raise RuntimeError(f"BigQuery insert errors for {table_ref}: {errors[:3]}")
-        total += len(chunk)
-    print(f"  loaded {total} row(s) → {table_ref}")
-    return total
+    job_config = bigquery.LoadJobConfig(
+        write_disposition=bigquery.WriteDisposition.WRITE_TRUNCATE,
+    )
+    job = client.load_table_from_json(insert_rows, table_ref, job_config=job_config)
+    job.result()
+    print(f"  loaded {len(insert_rows)} row(s) → {table_ref}")
+    return len(insert_rows)
 
 
 def load_bronze_into_bq(

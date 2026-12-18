@@ -29,3 +29,8 @@ select
     loaded_at
 from exploded
 where interval_start_ts_raw is not null
+-- Prefer the newest bronze file if overlapping chunks were loaded
+qualify row_number() over (
+    partition by bidding_zone, timestamp(interval_start_ts_raw)
+    order by loaded_at desc
+) = 1

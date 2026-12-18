@@ -23,6 +23,7 @@ dev = [
   "ruff>=0.6",
   "streamlit>=1.38",
   "pandas>=2.2",
+  "db-dtypes>=1.2",
   "dbt-bigquery>=1.8,<2",
 ]
 
