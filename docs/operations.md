@@ -17,7 +17,25 @@ gcloud auth application-default login   # once per machine
 gcloud auth application-default set-quota-project imbuto-analytics
 ```
 
-Terraform apply (later): copy `infra/environments/dev.tfvars.example` → `dev.tfvars`, then `terraform plan` / `apply` from `infra/`.
+Terraform **applied** for `dev` (2026-12-18). Key outputs:
+
+| Resource | Id / name |
+|----------|-----------|
+| Bronze bucket | `imbuto-dev-bronze` |
+| BigQuery raw | `imbuto_dev_raw` |
+| BigQuery dbt | `imbuto_dev_dbt` |
+| Runtime SA | `imbuto-dev-runtime@imbuto-analytics.iam.gserviceaccount.com` |
+| Cloud Run Job | `imbuto-dev-ingest` |
+| Schedulers | `imbuto-dev-wholesale` (daily), `imbuto-dev-eurostat` (weekly) |
+| Budget | `imbuto-dev-monthly` (€50, Free Trial zirikana) |
+
+Re-run from `infra/`:
+
+```bash
+cp environments/dev.tfvars.example environments/dev.tfvars   # if missing
+terraform plan -var-file=environments/dev.tfvars
+terraform apply -var-file=environments/dev.tfvars
+```
 
 ## Local
 

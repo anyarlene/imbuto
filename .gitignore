@@ -47,6 +47,8 @@ infra/**/.terraform/
 **/*.tfstate.*
 **/*.tfvars
 !infra/environments/*.tfvars.example
+**/tfplan
+**/*.tfplan
 crash.log
 override.tf
 override.tf.json

@@ -2,6 +2,11 @@
 # Plain language: turn on Google APIs, create a robot user, a private file bucket,
 # BigQuery datasets, a secret placeholder, and an optional spend alert.
 
+# Look up the numeric project number (needed by some APIs, e.g. budgets).
+data "google_project" "current" {
+  project_id = var.project_id
+}
+
 # Turn on the Google Cloud APIs we need (like enabling features on the project).
 resource "google_project_service" "services" {
   for_each = toset([
@@ -113,14 +118,16 @@ resource "google_secret_manager_secret_iam_member" "runtime_secret_accessor" {
 }
 
 # Optional monthly budget (skipped if billing_account_id is empty).
+# Uses google-beta; projects filter must be projects/PROJECT_NUMBER.
 resource "google_billing_budget" "monthly" {
-  count = var.billing_account_id == "" ? 0 : 1
+  provider = google-beta
+  count    = var.billing_account_id == "" ? 0 : 1
 
   billing_account = var.billing_account_id
   display_name    = "${var.prefix}-monthly"
 
   budget_filter {
-    projects = ["projects/${var.project_id}"]
+    projects = ["projects/${data.google_project.current.number}"]
   }
 
   amount {
