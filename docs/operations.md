@@ -26,7 +26,11 @@ cp .env.example .env
 make install
 make test
 make ingest-help
+make ingest-ec-dry    # plan chunks
+make ingest-ec        # sample fetch → ./data/bronze/...
 ```
+
+Energy-Charts files land under `data/bronze/energy_charts/price/...` (gitignored). Attribution: CC BY 4.0 Bundesnetzagentur | SMARD.de via Energy-Charts.
 
 ## Common failures (planned)
 

@@ -13,6 +13,8 @@ help:
 	@echo "  make dbt-test      dbt test"
 	@echo "  make dashboard     Run Streamlit locally"
 	@echo "  make ingest-help   Show ingest CLI help"
+	@echo "  make ingest-ec-dry Dry-run Energy-Charts chunk plan"
+	@echo "  make ingest-ec     Fetch a small Energy-Charts sample into data/"
 
 # Create .venv and install this package + dev tools (pytest, ruff, streamlit)
 install:
@@ -40,6 +42,14 @@ dbt-test:
 
 ingest-help:
 	.venv/bin/python -m ingest --help
+
+# Plan only (no API calls)
+ingest-ec-dry:
+	.venv/bin/python -m ingest energy-charts --start 2024-01-01 --end 2024-01-14 --dry-run
+
+# Small real fetch → ./data/bronze/... (gitignored)
+ingest-ec:
+	.venv/bin/python -m ingest energy-charts --start 2024-01-01 --end 2024-01-02 --bronze-root data
 
 dashboard:
 	.venv/bin/streamlit run dashboard/app.py
