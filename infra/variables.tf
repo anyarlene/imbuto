@@ -36,8 +36,8 @@ variable "billing_account_id" {
 
 variable "budget_amount_eur" {
   type        = number
-  description = "Monthly budget amount in EUR for alerts."
-  default     = 50
+  description = "Monthly budget *alert* amount in EUR (warns when spend approaches this; not a spend goal)."
+  default     = 20
 }
 
 variable "scheduler_cron_wholesale" {

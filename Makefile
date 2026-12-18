@@ -1,17 +1,18 @@
 # Shortcut commands for local work.
 # Usage: make <target>   e.g. make test   or   make ingest-help
 
-.PHONY: help install lint test dbt-deps dbt-parse dbt-test ingest-help dashboard fmt \
+.PHONY: help install lint test dbt-deps dbt-parse dbt-run-staging dbt-test ingest-help dashboard fmt \
 	ingest-ec-dry ingest-ec ingest-eu-dry ingest-eu sync-gcp
 
 help:
 	@echo "Imbuto — common targets"
-	@echo "  make install       Create venv and install Python deps"
-	@echo "  make lint          Ruff check"
-	@echo "  make test          Pytest"
-	@echo "  make dbt-deps      dbt deps in transform/"
-	@echo "  make dbt-parse     dbt parse"
-	@echo "  make dbt-test      dbt test"
+	@echo "  make install         Create venv and install Python deps"
+	@echo "  make lint            Ruff check"
+	@echo "  make test            Pytest"
+	@echo "  make dbt-deps        dbt deps in transform/"
+	@echo "  make dbt-parse       dbt parse"
+	@echo "  make dbt-run-staging dbt run --select staging"
+	@echo "  make dbt-test        dbt test staging"
 	@echo "  make dashboard     Run Streamlit locally"
 	@echo "  make ingest-help   Show ingest CLI help"
 	@echo "  make ingest-ec-dry Dry-run Energy-Charts chunk plan"
@@ -35,14 +36,18 @@ fmt:
 test:
 	.venv/bin/pytest -q
 
+# Use the venv dbt (not a system-wide `dbt` binary)
 dbt-deps:
-	cd transform && dbt deps
+	cd transform && ../.venv/bin/dbt deps --profiles-dir .
 
 dbt-parse:
-	cd transform && dbt parse
+	cd transform && ../.venv/bin/dbt parse --profiles-dir .
+
+dbt-run-staging:
+	cd transform && ../.venv/bin/dbt run --select staging --profiles-dir .
 
 dbt-test:
-	cd transform && dbt test
+	cd transform && ../.venv/bin/dbt test --select staging --profiles-dir .
 
 ingest-help:
 	.venv/bin/python -m ingest --help

@@ -27,7 +27,7 @@ Terraform **applied** for `dev` (2026-12-18). Key outputs:
 | Runtime SA | `imbuto-dev-runtime@imbuto-analytics.iam.gserviceaccount.com` |
 | Cloud Run Job | `imbuto-dev-ingest` |
 | Schedulers | `imbuto-dev-wholesale` (daily), `imbuto-dev-eurostat` (weekly) |
-| Budget | `imbuto-dev-monthly` (€50, Free Trial zirikana) |
+| Budget | `imbuto-dev-monthly` (€20 alert threshold, Free Trial zirikana) |
 
 Re-run from `infra/`:
 

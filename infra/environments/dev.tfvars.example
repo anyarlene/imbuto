@@ -5,5 +5,6 @@ env                = "dev"
 name_prefix        = "imbuto"
 # Free Trial zirikana — enables google_billing_budget
 billing_account_id = "01C18B-D559B0-9A5E20"
-budget_amount_eur  = 50
+# Alert threshold (not a spend target). Keep low on free trial.
+budget_amount_eur  = 20
 # ingest_image     = "europe-west3-docker.pkg.dev/imbuto-analytics/imbuto/ingest:dev"
