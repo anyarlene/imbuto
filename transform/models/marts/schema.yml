@@ -1,13 +1,70 @@
 version: 2
 
-# Target marts (implemented after raw loads exist). Grains are fixed here for design clarity.
+models:
+  - name: dim_country
+    columns:
+      - name: country_code
+        tests: [not_null, unique]
 
-models: []
+  - name: dim_market
+    columns:
+      - name: market_code
+        tests: [not_null, unique]
 
-# Planned marts:
-# - dim_date, dim_country, dim_market, dim_price_band, dim_tax_level, dim_indicator
-# - fct_wholesale_price_interval (market × timestamp)
-# - fct_wholesale_price_day (market × date)
-# - fct_wholesale_price_month (market × year_month)
-# - fct_household_electricity_price (country × semester × band × tax × currency)
-# - fct_energy_poverty_indicator (country × year × indicator)
+  - name: dim_date
+    columns:
+      - name: date_day
+        tests: [not_null, unique]
+
+  - name: dim_indicator
+    columns:
+      - name: indicator_code
+        tests: [not_null, unique]
+
+  - name: fct_wholesale_price_interval
+    description: Interval-level DE-LU day-ahead prices (€/MWh).
+    columns:
+      - name: market_code
+        tests: [not_null]
+      - name: interval_start_ts
+        tests: [not_null]
+      - name: price_eur_mwh
+        tests: [not_null]
+
+  - name: fct_wholesale_price_day
+    description: Daily wholesale aggregates.
+    columns:
+      - name: market_code
+        tests: [not_null]
+      - name: price_date
+        tests: [not_null]
+      - name: avg_price_eur_mwh
+        tests: [not_null]
+
+  - name: fct_wholesale_price_month
+    description: Monthly wholesale aggregates and volatility.
+    columns:
+      - name: market_code
+        tests: [not_null]
+      - name: year_month
+        tests: [not_null]
+
+  - name: fct_household_electricity_price
+    description: Household electricity prices from Eurostat.
+    columns:
+      - name: country_code
+        tests: [not_null]
+      - name: time_period
+        tests: [not_null]
+      - name: price_per_kwh
+        tests: [not_null]
+
+  - name: fct_energy_poverty_indicator
+    description: Energy poverty shares from EU-SILC via Eurostat.
+    columns:
+      - name: country_code
+        tests: [not_null]
+      - name: indicator_code
+        tests: [not_null]
+      - name: share_pct
+        tests: [not_null]

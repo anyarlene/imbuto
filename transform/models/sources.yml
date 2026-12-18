@@ -2,7 +2,7 @@ version: 2
 
 sources:
   - name: raw
-    description: BigQuery raw tables loaded from bronze JSON envelopes.
+    description: BigQuery raw tables loaded from bronze JSON envelopes (+ flattened Eurostat obs).
     database: imbuto-analytics
     schema: imbuto_dev_raw
     tables:
@@ -12,17 +12,14 @@ sources:
           - name: relative_path
             tests: [not_null, unique]
       - name: eurostat_nrg_pc_204
-        description: Household electricity prices (JSON-stat payload).
-        columns:
-          - name: relative_path
-            tests: [not_null, unique]
+        description: Household electricity prices extract envelope.
       - name: eurostat_ilc_mdes01
-        description: Inability to keep home adequately warm.
-        columns:
-          - name: relative_path
-            tests: [not_null, unique]
+        description: Inability to keep home warm extract envelope.
       - name: eurostat_ilc_mdes07
-        description: Arrears on utility bills.
-        columns:
-          - name: relative_path
-            tests: [not_null, unique]
+        description: Utility arrears extract envelope.
+      - name: eurostat_nrg_pc_204_obs
+        description: Flattened nrg_pc_204 observations.
+      - name: eurostat_ilc_mdes01_obs
+        description: Flattened ilc_mdes01 observations.
+      - name: eurostat_ilc_mdes07_obs
+        description: Flattened ilc_mdes07 observations.

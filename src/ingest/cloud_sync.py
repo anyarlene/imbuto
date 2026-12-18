@@ -3,7 +3,8 @@ Upload local bronze JSON to GCS and load rows into BigQuery raw tables.
 
 Plain language:
   1) Copy files from ./data/bronze to gs://…/bronze
-  2) Read each file and insert one row per file into the matching raw table
+  2) Insert one envelope row per file (raw.* extract tables)
+  3) Flatten Eurostat JSON-stat into observation tables (raw.*_obs)
 """
 
 from __future__ import annotations
@@ -16,12 +17,18 @@ from typing import Any
 
 from google.cloud import bigquery, storage
 
-# Map bronze folder → BigQuery raw table (dataset comes from env / arg)
+from ingest.jsonstat import flatten_jsonstat
+
 ENERGY_CHARTS_TABLE = "energy_charts_price"
 EUROSTAT_TABLES = {
     "nrg_pc_204": "eurostat_nrg_pc_204",
     "ilc_mdes01": "eurostat_ilc_mdes01",
     "ilc_mdes07": "eurostat_ilc_mdes07",
+}
+EUROSTAT_OBS_TABLES = {
+    "nrg_pc_204": "eurostat_nrg_pc_204_obs",
+    "ilc_mdes01": "eurostat_ilc_mdes01_obs",
+    "ilc_mdes07": "eurostat_ilc_mdes07_obs",
 }
 
 
@@ -56,8 +63,39 @@ def ensure_raw_tables(project_id: str, dataset_id: str) -> None:
         bigquery.SchemaField("payload", "JSON"),
         bigquery.SchemaField("loaded_at", "TIMESTAMP"),
     ]
+    nrg_obs_schema = [
+        bigquery.SchemaField("relative_path", "STRING", mode="REQUIRED"),
+        bigquery.SchemaField("dataset_code", "STRING"),
+        bigquery.SchemaField("freq", "STRING"),
+        bigquery.SchemaField("siec", "STRING"),
+        bigquery.SchemaField("nrg_cons", "STRING"),
+        bigquery.SchemaField("unit", "STRING"),
+        bigquery.SchemaField("tax", "STRING"),
+        bigquery.SchemaField("currency", "STRING"),
+        bigquery.SchemaField("geo", "STRING"),
+        bigquery.SchemaField("time_period", "STRING"),
+        bigquery.SchemaField("price_per_kwh", "FLOAT64"),
+        bigquery.SchemaField("loaded_at", "TIMESTAMP"),
+    ]
+    poverty_obs_schema = [
+        bigquery.SchemaField("relative_path", "STRING", mode="REQUIRED"),
+        bigquery.SchemaField("dataset_code", "STRING"),
+        bigquery.SchemaField("freq", "STRING"),
+        bigquery.SchemaField("hhcomp", "STRING"),
+        bigquery.SchemaField("rskpovth", "STRING"),
+        bigquery.SchemaField("unit", "STRING"),
+        bigquery.SchemaField("geo", "STRING"),
+        bigquery.SchemaField("time_period", "STRING"),
+        bigquery.SchemaField("share_pct", "FLOAT64"),
+        bigquery.SchemaField("loaded_at", "TIMESTAMP"),
+    ]
 
-    tables = [(ENERGY_CHARTS_TABLE, energy_schema)]
+    tables: list[tuple[str, list[bigquery.SchemaField]]] = [
+        (ENERGY_CHARTS_TABLE, energy_schema),
+        (EUROSTAT_OBS_TABLES["nrg_pc_204"], nrg_obs_schema),
+        (EUROSTAT_OBS_TABLES["ilc_mdes01"], poverty_obs_schema),
+        (EUROSTAT_OBS_TABLES["ilc_mdes07"], poverty_obs_schema),
+    ]
     for table_id in EUROSTAT_TABLES.values():
         tables.append((table_id, euro_schema))
 
@@ -72,12 +110,7 @@ def upload_bronze_tree(
     bucket_name: str,
     gcs_prefix: str = "bronze",
 ) -> list[str]:
-    """
-    Upload every file under local_bronze_root to gs://bucket/gcs_prefix/...
-
-    local_bronze_root should be the folder that *contains* energy_charts/ and eurostat/
-    (usually ./data/bronze).
-    """
+    """Upload every file under local_bronze_root to gs://bucket/gcs_prefix/..."""
     client = _gcs_client()
     bucket = client.bucket(bucket_name)
     uploaded: list[str] = []
@@ -98,6 +131,46 @@ def _load_envelope(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _replace_and_insert(
+    client: bigquery.Client,
+    table_ref: str,
+    rows: list[dict[str, Any]],
+    *,
+    path_key: str = "relative_path",
+) -> int:
+    if not rows:
+        return 0
+    paths = sorted({r[path_key] for r in rows})
+    delete_sql = f"""
+    DELETE FROM `{table_ref}`
+    WHERE {path_key} IN UNNEST(@paths)
+    """
+    job_config = bigquery.QueryJobConfig(
+        query_parameters=[bigquery.ArrayQueryParameter("paths", "STRING", paths)]
+    )
+    client.query(delete_sql, job_config=job_config).result()
+
+    # insert_rows_json wants JSON columns as strings
+    insert_rows = []
+    for r in rows:
+        out = dict(r)
+        if isinstance(out.get("payload"), (dict, list)):
+            out["payload"] = json.dumps(out["payload"])
+        insert_rows.append(out)
+
+    # BQ streaming insert max ~10k; chunk if needed
+    chunk_size = 5000
+    total = 0
+    for i in range(0, len(insert_rows), chunk_size):
+        chunk = insert_rows[i : i + chunk_size]
+        errors = client.insert_rows_json(table_ref, chunk)
+        if errors:
+            raise RuntimeError(f"BigQuery insert errors for {table_ref}: {errors[:3]}")
+        total += len(chunk)
+    print(f"  loaded {total} row(s) → {table_ref}")
+    return total
+
+
 def load_bronze_into_bq(
     *,
     project_id: str,
@@ -106,15 +179,12 @@ def load_bronze_into_bq(
     bucket_name: str,
     gcs_prefix: str = "bronze",
 ) -> int:
-    """
-    Insert one BigQuery row per local bronze JSON file.
-
-    Replaces existing rows with the same relative_path (simple idempotent reload).
-    """
+    """Insert envelope rows + flattened Eurostat observations."""
     ensure_raw_tables(project_id, dataset_id)
     client = _bq_client(project_id)
     loaded_at = datetime.now(UTC).isoformat()
-    rows_by_table: dict[str, list[dict[str, Any]]] = {}
+    envelope_rows: dict[str, list[dict[str, Any]]] = {}
+    obs_rows: dict[str, list[dict[str, Any]]] = {}
 
     for path in sorted(local_bronze_root.rglob("*.json")):
         rel = path.relative_to(local_bronze_root).as_posix()
@@ -122,76 +192,92 @@ def load_bronze_into_bq(
         meta = envelope.get("_imbuto") or {}
         payload = envelope.get("payload") or {}
         gcs_uri = f"gs://{bucket_name}/{gcs_prefix.rstrip('/')}/{rel}"
-
-        parts = Path(rel).parts  # e.g. energy_charts / price / 2024 / ...
+        parts = Path(rel).parts
         source = parts[0] if parts else ""
 
         if source == "energy_charts":
-            table_id = ENERGY_CHARTS_TABLE
-            row = {
-                "relative_path": rel,
-                "gcs_uri": gcs_uri,
-                "written_at_utc": meta.get("written_at_utc"),
-                "license": payload.get("license"),
-                "bidding_zone": payload.get("bidding_zone"),
-                "payload": payload,
-                "loaded_at": loaded_at,
-            }
+            envelope_rows.setdefault(ENERGY_CHARTS_TABLE, []).append(
+                {
+                    "relative_path": rel,
+                    "gcs_uri": gcs_uri,
+                    "written_at_utc": meta.get("written_at_utc"),
+                    "license": payload.get("license"),
+                    "bidding_zone": payload.get("bidding_zone"),
+                    "payload": payload,
+                    "loaded_at": loaded_at,
+                }
+            )
         elif source == "eurostat":
             dataset_code = parts[1] if len(parts) > 1 else ""
             table_id = EUROSTAT_TABLES.get(dataset_code)
-            if not table_id:
+            obs_table = EUROSTAT_OBS_TABLES.get(dataset_code)
+            if not table_id or not obs_table:
                 print(f"  skip unknown eurostat dataset folder: {rel}")
                 continue
-            # Filename like nrg_pc_204_DE_2026-12-18.json → geo = DE
             name_parts = path.stem.rsplit("_", 2)
             geo = name_parts[1] if len(name_parts) == 3 else "DE"
-            row = {
-                "relative_path": rel,
-                "gcs_uri": gcs_uri,
-                "written_at_utc": meta.get("written_at_utc"),
-                "dataset_code": dataset_code,
-                "geo": geo,
-                "payload": payload,
-                "loaded_at": loaded_at,
-            }
-        else:
-            print(f"  skip unknown source: {rel}")
-            continue
-
-        rows_by_table.setdefault(table_id, []).append(row)
-
-    total = 0
-    for table_id, rows in rows_by_table.items():
-        table_ref = f"{project_id}.{dataset_id}.{table_id}"
-        paths = [r["relative_path"] for r in rows]
-        # Delete same paths then insert (idempotent for re-runs)
-        delete_sql = f"""
-        DELETE FROM `{table_ref}`
-        WHERE relative_path IN UNNEST(@paths)
-        """
-        job_config = bigquery.QueryJobConfig(
-            query_parameters=[
-                bigquery.ArrayQueryParameter("paths", "STRING", paths),
-            ]
-        )
-        client.query(delete_sql, job_config=job_config).result()
-
-        # JSON fields must be serialized strings for insert_rows_json
-        insert_rows = []
-        for r in rows:
-            insert_rows.append(
+            envelope_rows.setdefault(table_id, []).append(
                 {
-                    **r,
-                    "payload": json.dumps(r["payload"]),
+                    "relative_path": rel,
+                    "gcs_uri": gcs_uri,
+                    "written_at_utc": meta.get("written_at_utc"),
+                    "dataset_code": dataset_code,
+                    "geo": geo,
+                    "payload": payload,
+                    "loaded_at": loaded_at,
                 }
             )
-        errors = client.insert_rows_json(table_ref, insert_rows)
-        if errors:
-            raise RuntimeError(f"BigQuery insert errors for {table_ref}: {errors}")
-        print(f"  loaded {len(insert_rows)} row(s) → {table_ref}")
-        total += len(insert_rows)
+            flat = flatten_jsonstat(payload)
+            if dataset_code == "nrg_pc_204":
+                for cell in flat:
+                    obs_rows.setdefault(obs_table, []).append(
+                        {
+                            "relative_path": rel,
+                            "dataset_code": dataset_code,
+                            "freq": cell.get("freq"),
+                            "siec": cell.get("siec"),
+                            "nrg_cons": cell.get("nrg_cons"),
+                            "unit": cell.get("unit"),
+                            "tax": cell.get("tax"),
+                            "currency": cell.get("currency"),
+                            "geo": cell.get("geo"),
+                            "time_period": cell.get("time"),
+                            "price_per_kwh": float(cell["value"])
+                            if cell.get("value") is not None
+                            else None,
+                            "loaded_at": loaded_at,
+                        }
+                    )
+            else:
+                for cell in flat:
+                    obs_rows.setdefault(obs_table, []).append(
+                        {
+                            "relative_path": rel,
+                            "dataset_code": dataset_code,
+                            "freq": cell.get("freq"),
+                            "hhcomp": cell.get("hhcomp"),
+                            "rskpovth": cell.get("rskpovth"),
+                            "unit": cell.get("unit"),
+                            "geo": cell.get("geo"),
+                            "time_period": cell.get("time"),
+                            "share_pct": float(cell["value"])
+                            if cell.get("value") is not None
+                            else None,
+                            "loaded_at": loaded_at,
+                        }
+                    )
+        else:
+            print(f"  skip unknown source: {rel}")
 
+    total = 0
+    for table_id, rows in envelope_rows.items():
+        total += _replace_and_insert(
+            client, f"{project_id}.{dataset_id}.{table_id}", rows
+        )
+    for table_id, rows in obs_rows.items():
+        total += _replace_and_insert(
+            client, f"{project_id}.{dataset_id}.{table_id}", rows
+        )
     return total
 
 
@@ -214,7 +300,7 @@ def sync_bronze_to_gcp(
     print(f"sync: project={project_id} bucket={bucket_name} dataset={dataset_id}")
     print("uploading bronze → GCS …")
     upload_bronze_tree(local_bronze_root=local_bronze, bucket_name=bucket_name)
-    print("loading bronze → BigQuery raw …")
+    print("loading bronze → BigQuery raw (+ Eurostat obs) …")
     n = load_bronze_into_bq(
         project_id=project_id,
         dataset_id=dataset_id,
