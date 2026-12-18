@@ -46,7 +46,7 @@ dbt-deps:
 	cd transform && ../.venv/bin/dbt deps --profiles-dir .
 
 dbt-parse:
-	cd transform && ../.venv/bin/dbt parse --profiles-dir .
+	cd transform && ../.venv/bin/dbt deps --profiles-dir . && ../.venv/bin/dbt parse --profiles-dir .
 
 dbt-run-staging:
 	cd transform && ../.venv/bin/dbt run --select staging --profiles-dir .
