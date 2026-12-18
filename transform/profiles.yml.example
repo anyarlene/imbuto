@@ -1,0 +1,13 @@
+# Copy to ~/.dbt/profiles.yml or set DBT_PROFILES_DIR — never commit real profiles.
+imbuto:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: imbuto
+      dataset: imbuto_dev
+      location: europe-west3
+      threads: 4
+      timeout_seconds: 300
+      priority: interactive

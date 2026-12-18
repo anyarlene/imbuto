@@ -1,0 +1,41 @@
+# Imbuto source & market allowlist (v1: Germany only)
+# Extend countries / markets later without renaming core models.
+
+project:
+  name: imbuto
+  timezone: Europe/Berlin
+
+allowlist:
+  countries:
+    - DE
+  markets:
+    - DE-LU   # bidding zone (not the same as country)
+
+energy_charts:
+  base_url: https://api.energy-charts.info
+  endpoint: /v2/price
+  bidding_zone: DE-LU
+  # Chunk size for historical backfill; respect ~2 req/min on /price
+  chunk_days: 7
+  require_license_prefix: "CC BY 4.0"
+
+eurostat:
+  base_url: https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data
+  datasets:
+    household_prices:
+      code: nrg_pc_204
+      # Default analysis cuts (documented in docs/metrics.md)
+      defaults:
+        nrg_cons: KWH2500-4999   # band DC
+        tax: I_TAX
+        currency: [EUR, PPS]
+    inability_keep_warm:
+      code: ilc_mdes01
+    utility_arrears:
+      code: ilc_mdes07
+  geo_from_allowlist: true
+
+bronze:
+  # Path convention under the bronze bucket
+  # gs://{bucket}/bronze/{source}/{dataset}/{yyyy}/{mm}/{dd}/...
+  path_template: "bronze/{source}/{dataset}/{yyyy}/{mm}/{dd}"

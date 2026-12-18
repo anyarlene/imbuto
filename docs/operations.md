@@ -1,0 +1,57 @@
+# Operations
+
+Practical runbook notes for local and GCP runs. Expand as jobs go live.
+
+## GCP project (v1)
+
+| Item | Value |
+|------|--------|
+| Login for `gcloud` | `anyarlene.niyubahwe@gmail.com` |
+| Project id | `imbuto-analytics` (`imbuto` was already taken globally) |
+| Billing | Free Trial zirikana — `01C18B-D559B0-9A5E20` (linked) |
+| Region | `europe-west3` |
+
+```bash
+gcloud config set project imbuto-analytics
+gcloud auth application-default login   # once per machine
+gcloud auth application-default set-quota-project imbuto-analytics
+```
+
+Terraform apply (later): copy `infra/environments/dev.tfvars.example` → `dev.tfvars`, then `terraform plan` / `apply` from `infra/`.
+
+## Local
+
+```bash
+cp .env.example .env
+make install
+make test
+make ingest-help
+```
+
+## Common failures (planned)
+
+| Symptom | Likely cause | What to do |
+|---------|--------------|------------|
+| HTTP 429 from Energy-Charts | Rate limit (~2/min on `/price`) | Back off using `Retry-After`; reduce chunk concurrency; rely on bronze cache |
+| License check failed | Non–CC BY response for a zone | Do not publish that series; DE-LU should be CC BY — investigate upstream change |
+| Eurostat empty geo | Allowlist typo or dataset lag | Confirm `geo=DE` and dataset update calendar |
+| dbt test failure on unique/not_null | Duplicate load or null prices | Check raw load for the day; re-run incremental with idempotent keys |
+| Scheduler job not starting | IAM invoker / OIDC | Verify Scheduler SA can invoke Cloud Run Job |
+
+## Backfill (wholesale)
+
+1. Prefer bronze objects already on GCS.  
+2. Only call the API for missing date chunks.  
+3. Pace requests; never parallel-storm `/price`.  
+
+## Cost
+
+- Check the GCP budget alert if spend spikes.  
+- Avoid full table scans in Streamlit; read marts with partition filters.  
+
+## Promote toward prd later
+
+1. Fill `infra/environments/prd.tfvars`.  
+2. Separate state or workspace.  
+3. Tighten IAM; no public buckets.  
+4. Same container image tag promoted — do not rebuild ad hoc on the server.

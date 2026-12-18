@@ -1,0 +1,8 @@
+# Same modules as dev — fill when promoting. Do not apply until ready.
+project_id         = "imbuto-analytics"
+region             = "europe-west3"
+env                = "prd"
+name_prefix        = "imbuto"
+billing_account_id = ""
+budget_amount_eur  = 80
+# ingest_image     = "europe-west3-docker.pkg.dev/imbuto/imbuto/ingest:prd"

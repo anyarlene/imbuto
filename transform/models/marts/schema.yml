@@ -1,0 +1,13 @@
+version: 2
+
+# Target marts (implemented after raw loads exist). Grains are fixed here for design clarity.
+
+models: []
+
+# Planned marts:
+# - dim_date, dim_country, dim_market, dim_price_band, dim_tax_level, dim_indicator
+# - fct_wholesale_price_interval (market × timestamp)
+# - fct_wholesale_price_day (market × date)
+# - fct_wholesale_price_month (market × year_month)
+# - fct_household_electricity_price (country × semester × band × tax × currency)
+# - fct_energy_poverty_indicator (country × year × indicator)
