@@ -4,7 +4,8 @@ Command-line entry for ingest jobs.
 Examples:
   python -m ingest energy-charts --dry-run
   python -m ingest energy-charts --start 2024-01-01 --end 2024-01-07
-  python -m ingest energy-charts --start 2024-01-01 --end 2024-01-03 --bronze-root data
+  python -m ingest eurostat --dataset all
+  python -m ingest eurostat --dataset nrg_pc_204 --bronze-root data
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from pathlib import Path
 
 from ingest.config import load_config
 from ingest.jobs.energy_charts import default_date_window, run_energy_charts_ingest
+from ingest.jobs.eurostat import run_eurostat_ingest
 
 
 def _parse_iso_date(value: str) -> date:
@@ -50,14 +52,25 @@ def main(argv: list[str] | None = None) -> int:
         help="Print the chunk plan only; do not call the API",
     )
 
-    # Household prices + energy-poverty indicators (still scaffold)
+    # Household prices + energy-poverty indicators
     p_eu = sub.add_parser("eurostat", help="Ingest Eurostat affordability datasets")
     p_eu.add_argument(
         "--dataset",
         choices=["nrg_pc_204", "ilc_mdes01", "ilc_mdes07", "all"],
         default="all",
+        help="Which Eurostat table(s) to fetch (default: all three)",
     )
-    p_eu.add_argument("--dry-run", action="store_true")
+    p_eu.add_argument(
+        "--bronze-root",
+        type=Path,
+        default=Path("data"),
+        help="Local folder for bronze files (default: ./data)",
+    )
+    p_eu.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print the fetch plan only; do not call the API",
+    )
 
     args = parser.parse_args(argv)
     cfg = load_config(Path(args.config))
@@ -82,13 +95,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "eurostat":
-        codes = [
-            cfg.eurostat.datasets["household_prices"].code,
-            cfg.eurostat.datasets["inability_keep_warm"].code,
-            cfg.eurostat.datasets["utility_arrears"].code,
-        ]
-        print(f"[scaffold] eurostat dataset={args.dataset} codes={codes} dry_run={args.dry_run}")
-        print(f"[scaffold] geo allowlist={cfg.allowlist.countries}")
+        run_eurostat_ingest(
+            cfg,
+            dataset_selection=args.dataset,
+            bronze_root=args.bronze_root,
+            dry_run=args.dry_run,
+        )
         return 0
 
     return 1

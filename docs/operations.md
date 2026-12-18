@@ -26,11 +26,14 @@ cp .env.example .env
 make install
 make test
 make ingest-help
-make ingest-ec-dry    # plan chunks
-make ingest-ec        # sample fetch → ./data/bronze/...
+make ingest-ec-dry    # plan Energy-Charts chunks
+make ingest-ec        # sample Energy-Charts → ./data/bronze/...
+make ingest-eu-dry    # plan Eurostat fetches
+make ingest-eu        # Eurostat DE trio → ./data/bronze/...
 ```
 
-Energy-Charts files land under `data/bronze/energy_charts/price/...` (gitignored). Attribution: CC BY 4.0 Bundesnetzagentur | SMARD.de via Energy-Charts.
+- Energy-Charts: `data/bronze/energy_charts/price/...` — CC BY 4.0 Bundesnetzagentur | SMARD.de via Energy-Charts  
+- Eurostat: `data/bronze/eurostat/{nrg_pc_204|ilc_mdes01|ilc_mdes07}/...` — attribute Eurostat
 
 ## Common failures (planned)
 
