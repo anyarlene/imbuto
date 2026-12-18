@@ -3,9 +3,8 @@ Command-line entry for ingest jobs.
 
 Examples:
   python -m ingest energy-charts --dry-run
-  python -m ingest energy-charts --start 2024-01-01 --end 2024-01-07
   python -m ingest eurostat --dataset all
-  python -m ingest eurostat --dataset nrg_pc_204 --bronze-root data
+  python -m ingest sync-gcp --data-root data
 """
 
 from __future__ import annotations
@@ -14,6 +13,7 @@ import argparse
 from datetime import date
 from pathlib import Path
 
+from ingest.cloud_sync import sync_bronze_to_gcp
 from ingest.config import load_config
 from ingest.jobs.energy_charts import default_date_window, run_energy_charts_ingest
 from ingest.jobs.eurostat import run_eurostat_ingest
@@ -27,7 +27,7 @@ def main(argv: list[str] | None = None) -> int:
     """Parse CLI args, load YAML config, dispatch to a subcommand. Returns exit code."""
     parser = argparse.ArgumentParser(
         prog="imbuto-ingest",
-        description="Imbuto data ingest (Energy-Charts, Eurostat)",
+        description="Imbuto data ingest (Energy-Charts, Eurostat, GCS/BQ sync)",
     )
     parser.add_argument(
         "--config",
@@ -72,7 +72,32 @@ def main(argv: list[str] | None = None) -> int:
         help="Print the fetch plan only; do not call the API",
     )
 
+    # Upload local bronze → GCS and load into BigQuery raw
+    p_sync = sub.add_parser(
+        "sync-gcp",
+        help="Upload ./data/bronze to GCS and load into BigQuery raw tables",
+    )
+    p_sync.add_argument(
+        "--data-root",
+        type=Path,
+        default=Path("data"),
+        help="Local data root that contains bronze/ (default: ./data)",
+    )
+    p_sync.add_argument("--project-id", default=None, help="Override GCP_PROJECT_ID")
+    p_sync.add_argument("--bucket", default=None, help="Override GCS_BRONZE_BUCKET")
+    p_sync.add_argument("--raw-dataset", default=None, help="Override BQ_RAW_DATASET")
+
     args = parser.parse_args(argv)
+
+    if args.command == "sync-gcp":
+        sync_bronze_to_gcp(
+            project_id=args.project_id,
+            dataset_id=args.raw_dataset,
+            bucket_name=args.bucket,
+            local_data_root=args.data_root,
+        )
+        return 0
+
     cfg = load_config(Path(args.config))
 
     if args.command == "energy-charts":

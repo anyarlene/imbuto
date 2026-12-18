@@ -2,7 +2,7 @@
 # Usage: make <target>   e.g. make test   or   make ingest-help
 
 .PHONY: help install lint test dbt-deps dbt-parse dbt-test ingest-help dashboard fmt \
-	ingest-ec-dry ingest-ec ingest-eu-dry ingest-eu
+	ingest-ec-dry ingest-ec ingest-eu-dry ingest-eu sync-gcp
 
 help:
 	@echo "Imbuto — common targets"
@@ -18,6 +18,7 @@ help:
 	@echo "  make ingest-ec     Fetch a small Energy-Charts sample into data/"
 	@echo "  make ingest-eu-dry Dry-run Eurostat fetch plan"
 	@echo "  make ingest-eu     Fetch Eurostat DE datasets into data/"
+	@echo "  make sync-gcp      Upload bronze to GCS + load BQ raw"
 
 # Create .venv and install this package + dev tools (pytest, ruff, streamlit)
 install:
@@ -59,6 +60,10 @@ ingest-eu-dry:
 
 ingest-eu:
 	.venv/bin/python -m ingest eurostat --dataset all --bronze-root data
+
+# Upload local bronze → GCS and load BigQuery raw
+sync-gcp:
+	.venv/bin/python -m ingest sync-gcp --data-root data
 
 dashboard:
 	.venv/bin/streamlit run dashboard/app.py

@@ -48,10 +48,16 @@ make ingest-ec-dry    # plan Energy-Charts chunks
 make ingest-ec        # sample Energy-Charts → ./data/bronze/...
 make ingest-eu-dry    # plan Eurostat fetches
 make ingest-eu        # Eurostat DE trio → ./data/bronze/...
+make sync-gcp         # upload bronze → GCS + load BigQuery raw
+```
+
+```bash
+cd transform && dbt run --select staging --profiles-dir . && dbt test --select staging --profiles-dir .
 ```
 
 - Energy-Charts: `data/bronze/energy_charts/price/...` — CC BY 4.0 Bundesnetzagentur | SMARD.de via Energy-Charts  
-- Eurostat: `data/bronze/eurostat/{nrg_pc_204|ilc_mdes01|ilc_mdes07}/...` — attribute Eurostat
+- Eurostat: `data/bronze/eurostat/{nrg_pc_204|ilc_mdes01|ilc_mdes07}/...` — attribute Eurostat  
+- Staging views live in `imbuto_dev_dbt_staging` (e.g. `stg_energy_charts__price`)
 
 ## Common failures (planned)
 

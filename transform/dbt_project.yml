@@ -15,6 +15,7 @@ models:
   imbuto:
     staging:
       +materialized: view
+      # With dataset imbuto_dev_dbt, schema "staging" → imbuto_dev_dbt_staging
       +schema: staging
     intermediate:
       +materialized: view

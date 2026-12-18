@@ -2,14 +2,27 @@ version: 2
 
 sources:
   - name: raw
-    description: BigQuery raw tables loaded from bronze (populated after ingest implementation).
-    schema: raw
+    description: BigQuery raw tables loaded from bronze JSON envelopes.
+    database: imbuto-analytics
+    schema: imbuto_dev_raw
     tables:
       - name: energy_charts_price
-        description: Day-ahead prices from Energy-Charts v2 (DE-LU).
+        description: Day-ahead prices from Energy-Charts v2 (one row per bronze file).
+        columns:
+          - name: relative_path
+            tests: [not_null, unique]
       - name: eurostat_nrg_pc_204
-        description: Household electricity prices.
+        description: Household electricity prices (JSON-stat payload).
+        columns:
+          - name: relative_path
+            tests: [not_null, unique]
       - name: eurostat_ilc_mdes01
         description: Inability to keep home adequately warm.
+        columns:
+          - name: relative_path
+            tests: [not_null, unique]
       - name: eurostat_ilc_mdes07
         description: Arrears on utility bills.
+        columns:
+          - name: relative_path
+            tests: [not_null, unique]

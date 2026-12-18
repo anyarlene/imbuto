@@ -1,12 +1,13 @@
-# Copy to ~/.dbt/profiles.yml or set DBT_PROFILES_DIR — never commit real profiles.
+# Copy to transform/profiles.yml (gitignored) or ~/.dbt/profiles.yml.
+# Live portfolio values for this repo's GCP project:
 imbuto:
   target: dev
   outputs:
     dev:
       type: bigquery
       method: oauth
-      project: imbuto
-      dataset: imbuto_dev
+      project: imbuto-analytics
+      dataset: imbuto_dev_dbt
       location: europe-west3
       threads: 4
       timeout_seconds: 300
